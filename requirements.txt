@@ -1,0 +1,8 @@
+flask
+numpy<2.3
+pandas
+Pillow
+opencv-python-headless<5
+scikit-image==0.25.2
+scikit-learn==1.6.1
+joblib

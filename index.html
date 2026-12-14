@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Klasifikasi Motif Tenun Buton &amp; Muna</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+{% set menu = [
+  ('beranda', '/', '🏠 Beranda'),
+  ('klasifikasi', '/klasifikasi', '🔍 Klasifikasi'),
+  ('fitur', '/fitur', '🧪 Visualisasi Fitur'),
+  ('tentang', '/tentang', 'ℹ️ Tentang')
+] %}
+
+<nav>
+  <h2>🧵 Tenun Buton &amp; Muna</h2>
+  {% for kode, url, label in menu %}
+    <a href="{{ url }}" class="{{ 'aktif' if hal == kode }}">{{ label }}</a>
+  {% endfor %}
+</nav>
+
+<main>
+
+{# ======================= BERANDA ======================= #}
+{% if hal == 'beranda' %}
+  <section class="hero">
+    <h1>Sistem Klasifikasi Motif Tenun Buton dan Muna Menggunakan Fitur LBP, GLCM, dan HSV Berbasis SVM</h1>
+    <p>Berbasis Web</p>
+    <a class="tombol" href="/klasifikasi">Mulai Klasifikasi ➜</a>
+  </section>
+
+  <div class="kartu">
+    <div><b>{{ info.kelas|length or 2 }}</b>Kelas motif</div>
+    <div><b>3</b>Jenis fitur</div>
+    <div><b>{{ dim }}</b>Dimensi fitur</div>
+    <div><b>256²</b>Piksel per citra</div>
+  </div>
+
+  <h2 class="tengah">Cara kerja</h2>
+  <div class="alur">
+    <div><span>📷</span><b>Unggah foto</b>Foto kain tenun dipotong dan diubah ke ukuran 256×256.</div>
+    <div><span>🎚️</span><b>Praproses</b>Citra diubah ke abu-abu lalu kontrasnya dipertegas dengan CLAHE.</div>
+    <div><span>🧬</span><b>Ekstraksi fitur</b>Tekstur diukur dengan LBP dan GLCM, warna dengan HSV.</div>
+    <div><span>🏷️</span><b>Klasifikasi</b>Model memilih kelas motif beserta tingkat keyakinannya.</div>
+  </div>
+
+{# ======================= KLASIFIKASI ======================= #}
+{% elif hal == 'klasifikasi' %}
+  <h1 class="judul">Klasifikasi Motif <span class="tag-hsv">LBP · GLCM · HSV</span></h1>
+
+  <form method="post" action="/klasifikasi" enctype="multipart/form-data">
+    <input type="file" name="foto" accept="image/*" multiple required>
+    <button class="tombol" type="submit">Proses</button>
+  </form>
+
+  {% if hasil %}
+  <div class="hasil-grid">
+    {% for h in hasil %}
+      {% if h.gagal %}
+        <div class="kartu-hasil gagal">
+          <b>{{ h.nama }}</b>
+          <p>Gambar tidak bisa dibaca. Coba file JPG atau PNG lain.</p>
+        </div>
+      {% else %}
+        <article class="kartu-hasil">
+          <img class="foto-utama" src="{{ h.gambar }}" alt="{{ h.nama }}">
+          <div class="nama-file">{{ h.nama }}</div>
+          <div class="badge-kelas">{{ h.kelas }}</div>
+
+          <div class="bar-yakin" role="img" aria-label="Keyakinan {{ h.yakin }} persen">
+            <div class="bar-isi" style="width: {{ h.yakin }}%"></div>
+          </div>
+          <small class="ket-yakin">Keyakinan {{ h.yakin }}% · skor {{ h.skor }}</small>
+          {% if h.ragu %}
+            <div class="peringatan">⚠️ Hasil kurang yakin. Coba foto yang lebih dekat dan terang.</div>
+          {% endif %}
+
+          <h4>Warna (HSV)</h4>
+          <div class="hsv-row">
+            <span><small>Hue</small>{{ h.hsv.h }}°</span>
+            <span><small>Saturasi</small>{{ h.hsv.s }}%</span>
+            <span><small>Value</small>{{ h.hsv.v }}%</span>
+          </div>
+          <small class="ket">Warna rata-rata: <b>{{ h.hsv.nama }}</b></small>
+
+          <h4>Warna dominan</h4>
+          <div class="palet">
+            {% for w in h.warna %}
+              <div style="background: {{ w.hex }}; flex: {{ w.persen }}" title="{{ w.hex }} ({{ w.persen }}%)"></div>
+            {% endfor %}
+          </div>
+          <div class="palet-ket">
+            {% for w in h.warna %}<span>{{ w.hex }} · {{ w.persen }}%</span>{% endfor %}
+          </div>
+
+          <h4>Sebaran hue</h4>
+          <div class="hue-chart">
+            {% for b in h.hsv.hist %}
+              <div class="hue-bar" title="{{ b.deg }}°: {{ b.persen }}%"
+                   style="height: {{ b.tinggi }}%; background: hsl({{ b.deg }}, 80%, 50%)"></div>
+            {% endfor %}
+          </div>
+          <div class="hue-skala"><span>0°</span><span>180°</span><span>360°</span></div>
+
+          <h4>Tekstur (GLCM)</h4>
+          <div class="tekstur">
+            {% for nama, nilai in h.tekstur %}
+              <span><small>{{ nama }}</small>{{ nilai }}</span>
+            {% endfor %}
+          </div>
+
+          <h4>Tahap praproses</h4>
+          <div class="mini-row">
+            <div><img src="{{ h.clahe }}" alt="CLAHE"><small>CLAHE</small></div>
+            <div><img src="{{ h.lbp }}" alt="LBP"><small>LBP</small></div>
+          </div>
+        </article>
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% elif dikirim %}
+    <p class="kosong">Belum ada foto yang dipilih. Pilih satu atau beberapa foto, lalu tekan Proses.</p>
+  {% else %}
+    <p class="kosong">Pilih foto kain tenun, lalu tekan Proses. Bisa lebih dari satu foto sekaligus.</p>
+  {% endif %}
+
+{# ======================= VISUALISASI FITUR ======================= #}
+{% elif hal == 'fitur' %}
+  <h1 class="judul">Visualisasi Fitur <span class="tag-hsv">LBP · GLCM · HSV</span></h1>
+
+  <form method="post" action="/fitur" enctype="multipart/form-data">
+    <input type="file" name="foto" accept="image/*" required>
+    <button class="tombol" type="submit">Tampilkan</button>
+  </form>
+
+  {% if error %}<div class="peringatan lebar">{{ error }}</div>{% endif %}
+
+  {% if gambar %}
+  <div class="galeri">
+    {% for nama, url, ket in gambar %}
+      <figure>
+        <img src="{{ url }}" alt="{{ nama }}">
+        <figcaption><b>{{ nama }}</b><br><small>{{ ket }}</small></figcaption>
+      </figure>
+    {% endfor %}
+  </div>
+  {% elif not error %}
+    <p class="kosong">Pilih satu foto untuk melihat tiap tahap pengolahan citra dan saluran warna HSV-nya.</p>
+  {% endif %}
+
+{# ======================= TENTANG ======================= #}
+{% elif hal == 'tentang' %}
+  <h1 class="judul">Tentang</h1>
+  <p class="paragraf">
+    Aplikasi ini mengenali motif tenun Buton dan Muna dari foto. Foto diseragamkan ke
+    {{ ukuran }}×{{ ukuran }} piksel, diolah menjadi {{ dim }} angka fitur tekstur dan warna,
+    lalu dibaca oleh model <b>{{ info.model }}</b>.
+    {% if info.kelas %}Kelas yang dikenali: {{ info.kelas|join(', ') }}.{% endif %}
+  </p>
+
+  <div class="gulir">
+    <table class="tabel">
+      <thead>
+        <tr><th>Fitur</th><th>Yang diukur</th><th>Pengaturan</th><th>Dimensi</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><b>LBP</b></td>
+          <td>Pola tekstur lokal di sekitar tiap piksel</td>
+          <td>{% for P, R in lbp_multi %}(P={{ P }}, R={{ R }}){{ ', ' if not loop.last }}{% endfor %}</td>
+          <td>{{ dims.lbp }}</td>
+        </tr>
+        <tr>
+          <td><b>GLCM</b></td>
+          <td>{{ props|join(', ') }}</td>
+          <td>Jarak {{ jarak|join(', ') }} · 4 sudut · 32 level abu-abu</td>
+          <td>{{ dims.glcm }}</td>
+        </tr>
+        <tr>
+          <td><b>HSV</b></td>
+          <td>Rata-rata dan sebaran hue, saturasi, value</td>
+          <td>Histogram hue 12 bin, saturasi 8 bin</td>
+          <td>{{ dims.warna }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="paragraf kecil">
+    Tingkat keyakinan di halaman klasifikasi dihitung dari skor keputusan model. Nilainya
+    perkiraan, bukan probabilitas yang sudah dikalibrasi. Model memakai kolom fitur yang
+    dipilih saat pelatihan, jadi tidak semua dari {{ dim }} fitur selalu dipakai.
+  </p>
+{% endif %}
+
+</main>
+</body>
+</html>
